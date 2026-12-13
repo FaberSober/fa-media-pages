@@ -1,7 +1,7 @@
-import React from 'react';
-import { DownloadOutlined, EyeOutlined, RocketOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Form, Image, Input, Popconfirm, Space, Tooltip } from 'antd';
-import { AuthDelBtn, BaseBizTable, BaseDrawer, BaseTableUtils, clearForm, FaberTable, FaHref, FaUtils, fileSaveApi, useDelete, useDeleteByQuery, useExport, useTableQueryParams } from '@fa/ui';
+import { SearchGrid } from '@features/fa-admin-pages/components';
+import { SearchOutlined } from '@ant-design/icons';
+import { Button, Form, Image, Input, Popconfirm, Space, theme, Tooltip } from 'antd';
+import { AuthDelBtn, BaseBizTable, BaseDrawer, BaseTableUtils, clearForm, CompactSystemList, ExportExcelButton, type FaberTable, TableActionButton, FaUtils, fileSaveApi, useDelete, useDeleteByQuery, useTableQueryParams } from '@fa/ui';
 import { mediaVideoApi as api } from '@/services';
 import { Media } from '@/types';
 import MediaVideoModal from './modal/MediaVideoModal';
@@ -10,6 +10,7 @@ import { VideoPlainModal } from '@/components';
 import useBus from 'use-bus';
 
 const serviceName = '媒体-视频信息表';
+const numericColumns = new Set(['originWidth', 'originHeight', 'originBitrate', 'originDuration', 'originSizeMb', 'trans720pSizeMb', 'fps']);
 const biz = 'media_video';
 
 /**
@@ -17,13 +18,13 @@ const biz = 'media_video';
  */
 export default function MediaVideoList() {
   const [form] = Form.useForm();
+  const { token } = theme.useToken();
 
   const { queryParams, setFormValues, handleTableChange, setSceneId, setConditionList, fetchPageList, loading, list, setList, paginationProps } =
           useTableQueryParams<Media.MediaVideo>(api.minePage, {}, serviceName)
 
   const [handleDelete] = useDelete<string>(api.remove, fetchPageList, serviceName)
-  const [exporting, fetchExportExcel] = useExport(api.exportExcel, queryParams)
-  const [_, deleteByQuery] = useDeleteByQuery(api.removeByQuery, queryParams, fetchPageList);
+  const [, deleteByQuery] = useDeleteByQuery(api.removeByQuery, queryParams, fetchPageList);
 
   useBus(
     ['@@ws/RECEIVE/MEDIA_COMPRESS_VIDEO'],
@@ -43,7 +44,7 @@ export default function MediaVideoList() {
   /** 生成表格字段List */
   function genColumns() {
     const { sorter } = queryParams;
-    return [
+    const columns = [
       BaseTableUtils.genIndexColumn(paginationProps),
       BaseTableUtils.genIdColumn('视频记录唯一ID', 'id', 70, sorter, false),
       // BaseTableUtils.genSimpleSorterColumn('关联业务ID（如文章ID、动态ID、课程ID等）', 'businessId', 100, sorter),
@@ -59,7 +60,7 @@ export default function MediaVideoList() {
             <Image
               src={fileSaveApi.genLocalGetFile(r.coverFileId)}
               alt={r.originFilename}
-              style={{ width: 80, height: 'auto', borderRadius: 4, objectFit: 'cover' }}
+              style={{ width: 56, height: 32, borderRadius: 4, objectFit: 'cover' }}
             />
           )
         }
@@ -69,16 +70,18 @@ export default function MediaVideoList() {
         render: (_, r) => {
           return (
             <VideoPlainModal url={fileSaveApi.genLocalGetFile(r.originFileId)}>
-              <a>{r.originFilename}</a>
+              <TableActionButton title={r.originFilename} style={{ maxWidth: '100%' }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.originFilename}</span>
+              </TableActionButton>
             </VideoPlainModal>
           );
         }
       },
       BaseTableUtils.genSimpleSorterColumn('宽度', 'originWidth', 80, sorter),
       BaseTableUtils.genSimpleSorterColumn('高度', 'originHeight', 80, sorter),
-      BaseTableUtils.genSimpleSorterColumn('码率', 'originBitrate', 100, sorter),
-      BaseTableUtils.genSimpleSorterColumn('时长', 'originDuration', 100, sorter),
-      BaseTableUtils.genSimpleSorterColumn('原大小', 'originSizeMb', 100, sorter),
+      BaseTableUtils.genSimpleSorterColumn('码率 kbps', 'originBitrate', 110, sorter),
+      BaseTableUtils.genSimpleSorterColumn('时长 s', 'originDuration', 100, sorter),
+      BaseTableUtils.genSimpleSorterColumn('原大小 MB', 'originSizeMb', 110, sorter),
       {
         ...BaseTableUtils.genSimpleSorterColumn('720p文件', 'trans720pFileId', 100, sorter),
         render: (_, r) => {
@@ -89,7 +92,7 @@ export default function MediaVideoList() {
           } else if (r.trans720pStatus === 3) {
             return (
               <Tooltip title={r.trans720pMessage}>
-                <span style={{ color: 'red', cursor: 'pointer' }}>失败</span>
+                <span style={{ color: token.colorError }}>失败</span>
               </Tooltip>
             );
           } else if (r.trans720pStatus === 4) {
@@ -100,12 +103,12 @@ export default function MediaVideoList() {
           }
           return (
             <VideoPlainModal url={fileSaveApi.genLocalGetFile(r.trans720pFileId)}>
-              <a>查看</a>
+              <TableActionButton>查看</TableActionButton>
             </VideoPlainModal>
           )
         }
       },
-      BaseTableUtils.genSimpleSorterColumn('720p大小', 'trans720pSizeMb', 100, sorter),
+      BaseTableUtils.genSimpleSorterColumn('720p 大小 MB', 'trans720pSizeMb', 130, sorter),
       {
         ...BaseTableUtils.genSimpleSorterColumn('预览视频', 'previewFileId', 100, sorter),
         render: (_, r) => {
@@ -114,7 +117,7 @@ export default function MediaVideoList() {
           }
           return (
             <VideoPlainModal url={fileSaveApi.genLocalGetFile(r.previewFileId)}>
-              <a>查看</a>
+              <TableActionButton>查看</TableActionButton>
             </VideoPlainModal>
           )
         }
@@ -145,8 +148,8 @@ export default function MediaVideoList() {
         title: '操作',
         dataIndex: 'menu',
         render: (_, r) => (
-          <Space>
-            <BaseDrawer triggerDom={<FaHref text="查看" icon={<EyeOutlined />} />}>
+          <Space size={2}>
+            <BaseDrawer triggerDom={<TableActionButton>查看</TableActionButton>}>
               <MediaVideoView item={r} />
             </BaseDrawer>
             <Popconfirm title="确定要压缩该视频吗？" onConfirm={() => {
@@ -155,43 +158,68 @@ export default function MediaVideoList() {
                 fetchPageList();
               })
             }}>
-              <a className='fa-link-btn'><RocketOutlined />压缩</a>
+              <TableActionButton>压缩</TableActionButton>
             </Popconfirm>
             {/* <MediaVideoModal editBtn title={`编辑${serviceName}信息`} record={r} fetchFinish={fetchPageList} /> */}
-            <AuthDelBtn handleDelete={() => handleDelete(r.id)} />
+            <AuthDelBtn showIcon={false} handleDelete={() => handleDelete(r.id)} />
           </Space>
         ),
-        width: 170,
+        width: 132,
+        minWidth: 132,
         fixed: 'right',
         tcRequired: true,
         tcType: 'menu',
       },
     ] as FaberTable.ColumnsProp<Media.MediaVideo>[];
+    return columns.map((column) => {
+      if (typeof column.dataIndex !== 'string') return column;
+      if (numericColumns.has(column.dataIndex)) {
+        return { ...column, className: 'fa-system-list-number', align: 'right' as const };
+      }
+      if (column.dataIndex === 'crtTime' || column.dataIndex === 'updTime') {
+        return { ...column, className: 'fa-system-list-number', width: 184 };
+      }
+      return column;
+    });
   }
 
   return (
-    <div className="fa-full-content-p12 fa-flex-column fa-content">
-      <div style={{ display: 'flex', alignItems: 'center', position: 'relative', padding: 8 }}>
-        <div className="fa-h3">{serviceName}</div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>
-          <Form form={form} layout="inline" onFinish={setFormValues}>
-            <Form.Item name="originFilename" label="文件名">
-              <Input placeholder="请输入文件名" allowClear />
-            </Form.Item>
-
-            <Space>
-              <Button htmlType="submit" loading={loading} icon={<SearchOutlined />}>查询</Button>
+    <CompactSystemList
+      title="视频列表"
+      query={
+        <SearchGrid
+          form={form}
+          onFinish={setFormValues}
+          btns={
+            <>
+              <Button type="primary" htmlType="submit" loading={loading} icon={<SearchOutlined />}>查询</Button>
               <Button onClick={() => clearForm(form)}>重置</Button>
-              <MediaVideoModal addBtn title={`新增${serviceName}信息`} fetchFinish={fetchPageList} />
-              <Button loading={exporting} icon={<DownloadOutlined />} onClick={fetchExportExcel}>导出</Button>
-            </Space>
-          </Form>
-        </div>
-      </div>
-
+            </>
+          }
+          layout="inline"
+          labelCol={{}}
+          colon={false}
+          className="fa-system-list-query"
+          style={{ flex: '1 1 320px', minHeight: 0 }}
+        >
+          <Form.Item name="originFilename" label="文件名">
+            <Input placeholder="请输入文件名" allowClear />
+          </Form.Item>
+        </SearchGrid>
+      }
+    >
       <BaseBizTable
         rowKey="id"
         biz={biz}
+        className="fa-system-list-table"
+        scrollbarPosition="bottom"
+        columnConfigInToolbar
+        topBtns={
+          <Space>
+            <ExportExcelButton exportApi={api.exportExcel} queryParams={queryParams} />
+            <MediaVideoModal addBtn title="新增视频" fetchFinish={fetchPageList} />
+          </Space>
+        }
         columns={genColumns()}
         pagination={paginationProps}
         loading={loading}
@@ -204,6 +232,6 @@ export default function MediaVideoList() {
         showDeleteByQuery
         onDeleteByQuery={deleteByQuery}
       />
-    </div>
+    </CompactSystemList>
   );
 }
